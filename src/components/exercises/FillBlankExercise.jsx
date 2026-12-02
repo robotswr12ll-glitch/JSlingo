@@ -1,0 +1,6 @@
+import { useState } from 'react';
+export default function FillBlankExercise({exercise,onSubmit,locked}){
+ const[values,setValues]=useState({});const parts=exercise.codeTemplate.split(/(\{\{\d+\}\})/g);
+ const correct=exercise.blanks.every(blank=>Number(values[blank.id])===blank.answerIndex);
+ return <div><div className="overflow-x-auto rounded-2xl bg-[#011627] p-5 font-mono text-sm leading-9 text-[#d6deeb]">{parts.map((part,index)=>{const match=part.match(/\{\{(\d+)\}\}/);if(!match)return <span key={index} className="whitespace-pre-wrap">{part}</span>;const blank=exercise.blanks.find(item=>item.id===match[1]);return <select key={index} aria-label={`Blank ${blank.id}`} disabled={locked} value={values[blank.id]??''} onChange={e=>setValues({...values,[blank.id]:e.target.value})} className="mx-1 min-h-11 max-w-40 rounded-lg border-2 border-blue bg-[#12304A] px-2 py-1 font-mono text-sm text-white"><option value="" disabled>Choose…</option>{blank.options.map((option,i)=><option key={option} value={i}>{option}</option>)}</select>})}</div><button className="btn-green mt-6 w-full sm:w-auto" disabled={locked||Object.keys(values).length!==exercise.blanks.length} onClick={()=>onSubmit(correct)}>CHECK</button></div>;
+}

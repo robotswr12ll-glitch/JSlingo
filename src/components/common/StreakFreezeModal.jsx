@@ -1,0 +1,6 @@
+import { Snowflake, X } from 'lucide-react';
+import { useGameStore } from '../../state/gameStore';
+export default function StreakFreezeModal({onClose}){
+ const {streakFreezes,gems,buyFreeze,claimMondayFreeze}=useGameStore();
+ return <div className="fixed inset-0 z-50 grid place-items-center bg-[#14212B]/60 p-4" role="dialog" aria-modal="true" aria-label="Streak freezes" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className="w-full max-w-sm rounded-3xl bg-white p-6"><div className="flex justify-between"><Snowflake className="text-blue" size={44}/><button className="h-11 w-11" onClick={onClose} aria-label="Close"><X className="mx-auto"/></button></div><h2 className="mt-3 text-2xl font-black">Protect your streak</h2><p className="mt-2 font-semibold text-[#777]">A freeze covers exactly one missed day. You can hold two; one arrives free each Monday.</p><p className="mt-5 text-xl font-black text-blue">{streakFreezes} / 2 equipped</p><div className="mt-5 grid gap-3"><button className="btn-blue" disabled={streakFreezes>=2} onClick={claimMondayFreeze}>CLAIM MONDAY FREEZE</button><button className="btn-white" disabled={streakFreezes>=2||gems<100} onClick={buyFreeze}>BUY FREEZE · 100 GEMS</button><p className="text-center text-sm font-bold text-muted">Balance: {gems} gems</p></div></div></div>
+}

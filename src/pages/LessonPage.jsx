@@ -1,0 +1,38 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { X, Heart, Infinity, Lightbulb } from 'lucide-react';
+import { getLesson, isLessonUnlocked } from '../data/curriculum';
+import { useGameStore } from '../state/gameStore';
+import QuizExercise from '../components/exercises/QuizExercise';
+import PredictOutputExercise from '../components/exercises/PredictOutputExercise';
+import FillBlankExercise from '../components/exercises/FillBlankExercise';
+import FindBugExercise from '../components/exercises/FindBugExercise';
+import WriteCodeExercise from '../components/exercises/WriteCodeExercise';
+import VariableTracer from '../components/visuals/VariableTracer';
+import EventLoopVisualizer from '../components/visuals/EventLoopVisualizer';
+import MascotOwl from '../components/common/MascotOwl';
+import Confetti from '../components/visuals/Confetti';
+
+const labels={quiz:'Choose the answer','predict-output':'Predict the output','fill-blank':'Complete the code','find-bug':'Find and fix the bug','write-code':'Your turn to build'};
+function correctAnswer(exercise){if(exercise.options)return exercise.options[exercise.answerIndex];if(exercise.blanks)return exercise.blanks.map(b=>b.options[b.answerIndex]).join(' · ');return 'Check the explanation and failed expectations.'}
+export default function LessonPage(){
+ const{lessonId}=useParams();const lesson=getLesson(lessonId);const navigate=useNavigate();const location=useLocation();const practice=Boolean(location.state?.practice);const{completed,completeExercise,completeLesson,wrongAnswer}=useGameStore();
+ const[index,setIndex]=useState(0);const[feedback,setFeedback]=useState(null);const[attempts,setAttempts]=useState(0);const[hintTier,setHintTier]=useState(0);const[wrong,setWrong]=useState(new Set());const[result,setResult]=useState(null);const[gainedXP,setGainedXP]=useState(0);
+ const exercise=lesson?.exercises[index];
+ useEffect(()=>{setAttempts(0);setHintTier(0);setFeedback(null)},[index,lessonId]);
+ useEffect(()=>{if(!result)return;let frame;let value=0;const tick=()=>{value=Math.min(result.xp,value+1);setGainedXP(value);if(value<result.xp)frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)},[result]);
+ const answeredXP=useMemo(()=>0,[]);
+ if(!lesson)return <div className="p-8"><h1 className="text-2xl font-black">Lesson not found</h1><button className="btn-green mt-4" onClick={()=>navigate('/')}>BACK TO PATH</button></div>;
+ if(!practice&&!isLessonUnlocked(lesson.id,completed))return <Navigate to="/" replace/>;
+ const submit=pass=>{
+  if(feedback)return;
+  if(pass){const xp=completeExercise({lessonId:lesson.id,exerciseIndex:index,firstAttempt:attempts===0,hintTier,kind:exercise.kind,practice});setFeedback({pass:true,xp});}
+  else{setAttempts(a=>a+1);setWrong(prev=>new Set([...prev,index]));wrongAnswer(practice);setFeedback({pass:false,xp:0});}
+ };
+ const next=()=>{if(index<lesson.exercises.length-1)setIndex(index+1);else setResult(completeLesson({lesson,perfect:wrong.size===0,practice}));};
+ if(result)return <div className="relative mx-auto flex min-h-[calc(100dvh-100px)] max-w-xl flex-col items-center justify-center px-5 py-10 text-center"><Confetti fire/><MascotOwl expression="celebrating" size={150}/><p className="mt-5 text-sm font-black uppercase tracking-[.2em] text-primary">Lesson complete</p><h1 className="mt-2 text-4xl font-black">{wrong.size===0?'Flawless run.':'Proof beats guessing.'}</h1><p className="mt-3 max-w-md font-semibold text-[#777]">{practice?'Practice logged. Your future self says thanks.':wrong.size===0?'Every answer landed. You earned the perfect-lesson bonus.':'You reached the end—and every mistake just became something you understand.'}</p><div className="mt-8 grid w-full grid-cols-2 gap-4"><div className="rounded-2xl border-2 border-yellow bg-yellow/10 p-5"><p className="text-xs font-black uppercase tracking-widest text-[#9D7900]">Total XP</p><p className="mt-1 text-4xl font-black text-[#9D7900]">+{gainedXP}</p></div><div className="rounded-2xl border-2 border-purple bg-purple/10 p-5"><p className="text-xs font-black uppercase tracking-widest text-[#8952AA]">Gems</p><p className="mt-1 text-4xl font-black text-[#8952AA]">+{result.gems}</p></div></div>{wrong.size===0&&<p className="mt-5 font-black text-primary">PERFECT LESSON · +5 XP · +20 GEMS</p>}<button className="btn-green mt-8 w-full" onClick={()=>navigate('/')}>CONTINUE MY PATH</button></div>;
+ const common={exercise,onSubmit:submit,locked:Boolean(feedback)};
+ return <div className="mx-auto max-w-4xl px-4 py-5 md:px-8"><div className="flex items-center gap-4"><button onClick={()=>navigate('/')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface hover:text-ink" aria-label="Exit lesson"><X size={28}/></button><div className="h-4 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={index+(feedback?1:0)} aria-valuemin={0} aria-valuemax={lesson.exercises.length}><div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{width:`${(index+(feedback?1:0))/lesson.exercises.length*100}%`}}/></div><div className="flex items-center gap-1 font-black text-red"><Heart fill="currentColor"/><Infinity size={22} strokeWidth={3}/></div></div><div className="mx-auto max-w-2xl pb-64 pt-8"><div className="flex items-center justify-between gap-3"><p className="text-sm font-black uppercase tracking-widest text-blue">{labels[exercise.kind]}</p><span className="shrink-0 font-mono text-xs font-bold text-muted">{index+1} / {lesson.exercises.length}</span></div><h1 className="mt-3 text-2xl font-black leading-snug md:text-3xl">{exercise.prompt||lesson.title}</h1>{index===0&&<p className="mt-2 font-semibold text-[#777]">{lesson.hook}</p>}{lesson.trace&&index===0&&<VariableTracer trace={lesson.trace}/>} {lesson.visualizer&&index===0&&<EventLoopVisualizer/>}<div className="mt-7">{exercise.kind==='quiz'&&<QuizExercise {...common}/>} {exercise.kind==='predict-output'&&<PredictOutputExercise {...common}/>} {exercise.kind==='fill-blank'&&<FillBlankExercise {...common}/>} {exercise.kind==='find-bug'&&<FindBugExercise {...common} mode={lesson.mode}/>} {exercise.kind==='write-code'&&<WriteCodeExercise {...common} onHint={setHintTier}/>}</div>{!feedback&&exercise.kind!=='write-code'&&<p className="mt-6 flex items-center gap-2 text-sm font-bold text-muted"><Lightbulb size={18}/>{attempts?'Take another look at the explanation.':'You get full XP on your first attempt.'}</p>}</div>
+ {feedback&&<div className={`feedback-in fixed inset-x-0 bottom-[68px] z-30 border-t-2 md:left-64 md:bottom-0 ${feedback.pass?'border-[#A5D88E] bg-[#EAF8DF]':'border-[#FFB3B3] bg-[#FFF0F0]'}`}><div className="mx-auto flex max-w-4xl flex-col gap-4 p-5 sm:flex-row sm:items-center"><MascotOwl expression={feedback.pass?'happy':'encouraging'} size={64}/><div className="flex-1"><h2 className={`text-xl font-black ${feedback.pass?'text-dark-green':'text-[#C43D3D]'}`}>{feedback.pass?`Exactly right! +${feedback.xp} XP`:'Good attempt. Here’s the answer.'}</h2><p className="mt-1 font-bold text-ink">{!feedback.pass&&<span className="mr-2">{correctAnswer(exercise)}</span>}{exercise.explanation||(feedback.pass?'Every check passed. That is real, working JavaScript.':'Compare your code with the expectations and keep the fix in mind.')}</p></div><button className={`${feedback.pass?'btn-green':'btn bg-red text-white'} w-full sm:w-auto`} style={!feedback.pass?{'--press':'#D33B3B'}:undefined} onClick={next}>{feedback.pass?'CONTINUE':'GOT IT'}</button></div></div>}
+ </div>;
+}

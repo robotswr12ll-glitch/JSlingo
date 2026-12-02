@@ -1,0 +1,2 @@
+import LessonSandpack from '../sandpack/LessonSandpack';
+export default function FindBugExercise({exercise,onSubmit,locked,mode='console'}){return <div><p className="mb-3 rounded-xl bg-red/5 px-4 py-3 text-sm font-bold text-[#9D4242]">{exercise.buggyLineHintRange}</p><LessonSandpack files={exercise.files} mode={mode} checks={exercise.fixChecks} onGraded={pass=>onSubmit(pass)} height={260}/></div>}
