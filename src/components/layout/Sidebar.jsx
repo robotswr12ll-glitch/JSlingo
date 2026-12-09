@@ -4,10 +4,10 @@ import { levelFromXP } from '../../lib/xp';
 import { useGameStore } from '../../state/gameStore';
 
 const items = [{to:'/',label:'Learn',icon:Home},{to:'/league',label:'League',icon:Trophy},{to:'/practice',label:'Practice',icon:Dumbbell},{to:'/profile',label:'Profile',icon:UserRound}];
-export default function Sidebar() {
-  const xp = useGameStore(s => s.xp); const level = levelFromXP(xp);
+export default function Sidebar({deviceMode}) {
+  const xp = useGameStore(s => s.xp); const level = levelFromXP(xp); const pc=deviceMode==='pc';
   return <>
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r-2 border-line bg-white px-4 py-6 md:flex">
+    <aside className={`fixed inset-y-0 left-0 z-30 w-64 flex-col border-r-2 border-line bg-white px-4 py-6 ${pc?'flex':'hidden'}`}>
       <NavLink to="/" className="mb-7 flex items-center gap-3 px-2" aria-label="DevLingo home"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-white"><Braces size={27}/></span><span className="text-2xl font-black tracking-tight text-primary">DevLingo</span></NavLink>
       <nav className="space-y-2" aria-label="Main navigation">{items.map(({to,label,icon:Icon}) => <NavLink key={to} to={to} end={to==='/'} className={({isActive})=>`flex min-h-12 items-center gap-4 rounded-2xl border-2 px-4 text-sm font-black uppercase tracking-wider transition-colors ${isActive?'border-blue/30 bg-blue/10 text-blue':'border-transparent text-[#777] hover:bg-surface hover:text-ink'}`}><Icon size={23}/>{label}</NavLink>)}</nav>
       <div className="mt-auto rounded-2xl bg-[#101D2C] p-4 text-white">
@@ -16,6 +16,6 @@ export default function Sidebar() {
         <p className="mt-2 text-xs font-bold text-[#C7D5E1]">{level.current} / {level.required} to next level</p>
       </div>
     </aside>
-    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t-2 border-line bg-white px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 md:hidden" aria-label="Mobile navigation">{items.map(({to,label,icon:Icon}) => <NavLink key={to} to={to} end={to==='/'} className={({isActive})=>`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-black uppercase ${isActive?'text-blue':'text-[#777]'}`}><Icon size={22}/>{label}</NavLink>)}</nav>
+    <nav className={`fixed inset-x-0 bottom-0 z-40 grid-cols-4 border-t-2 border-line bg-white px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 ${pc?'hidden':'grid'}`} aria-label="Mobile navigation">{items.map(({to,label,icon:Icon}) => <NavLink key={to} to={to} end={to==='/'} className={({isActive})=>`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-black uppercase ${isActive?'text-blue':'text-[#777]'}`}><Icon size={24}/>{label}</NavLink>)}</nav>
   </>;
 }

@@ -1,0 +1,8 @@
+import { useState } from 'react';
+import { UserRound } from 'lucide-react';
+import { useGameStore } from '../../state/gameStore';
+export default function UsernameModal(){
+ const setUsername=useGameStore(s=>s.setUsername);const[name,setName]=useState('');const[error,setError]=useState('');
+ const submit=e=>{e.preventDefault();const clean=name.trim();if(clean.length<2){setError('Use at least 2 characters.');return;}setUsername(clean);};
+ return <div className="fixed inset-0 z-[60] grid place-items-center bg-[#14212B]/70 p-4" role="dialog" aria-modal="true" aria-labelledby="username-title"><form onSubmit={submit} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl md:p-8"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary"><UserRound size={30}/></span><p className="mt-5 text-sm font-black uppercase tracking-widest text-blue">Welcome to DevLingo</p><h2 id="username-title" className="mt-1 text-3xl font-black">What should we call you?</h2><p className="mt-2 font-semibold text-[#777]">Choose a display name for your profile. You can change it later in Settings.</p><label htmlFor="display-name" className="mt-6 block font-extrabold">Display name</label><input id="display-name" value={name} onChange={e=>{setName(e.target.value);setError('')}} maxLength={24} autoFocus autoComplete="nickname" placeholder="e.g. CodeExplorer" className="mt-2 min-h-14 w-full rounded-2xl border-2 border-line px-4 font-bold outline-none focus:border-blue" aria-describedby={error?'username-error':undefined}/>{error&&<p id="username-error" role="alert" className="mt-2 text-sm font-bold text-red">{error}</p>}<button type="submit" className="btn-green mt-5 w-full">START LEARNING</button></form></div>;
+}

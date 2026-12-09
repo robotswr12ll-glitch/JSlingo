@@ -23,6 +23,11 @@ button:disabled { cursor: not-allowed; }
   .code-panel { @apply overflow-hidden rounded-2xl bg-[#011627] text-[#d6deeb]; }
   .stat-chip { @apply inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 font-black; }
 }
+.device-mobile .btn, .device-mobile .btn-white, .device-mobile .stat-chip { min-height: 3rem; }
+.device-mobile input, .device-mobile select { min-height: 3rem; }
+.device-pc .code-panel .sp-layout { min-height: 320px; }
+.device-mobile .code-panel .sp-layout { flex-direction: column; }
+.device-mobile .code-panel .sp-layout > div { width: 100% !important; }
 .node-bob { animation: node-bob 2s ease-in-out infinite; }
 @keyframes node-bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-5px) } }
 .review-ring { animation: review-ring 1.8s ease-out infinite; }

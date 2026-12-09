@@ -2,6 +2,7 @@
 create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
   username text,
+  device_mode text,
   timezone text not null default 'UTC',
   xp int not null default 0,
   gems int not null default 0,
@@ -15,6 +16,9 @@ create table public.profiles (
   pending_repair jsonb,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists username text;
+alter table public.profiles add column if not exists device_mode text;
+
 create table public.activity_days (
   user_id uuid not null references public.profiles(id) on delete cascade,
   day date not null,
@@ -72,7 +76,7 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles (id, username, timezone)
-  values (new.id, coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)), 'UTC');
+  values (new.id, new.raw_user_meta_data->>'username', 'UTC');
   return new;
 end;
 $$;

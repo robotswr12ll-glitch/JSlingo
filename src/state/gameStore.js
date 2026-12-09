@@ -5,6 +5,7 @@ import { getTimezone, nextStreak, todayIn, mondayIn, dayShift } from '../lib/dat
 import { createCohort, tickBots, rankFor, promotionSize, TIERS } from '../lib/bots';
 import { enqueueSync, readQueue } from '../lib/sync';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { DEVICE_MODE_KEY, getInitialDeviceMode } from '../lib/deviceMode';
 
 const ACHIEVEMENTS = [
   ['first-steps','First Steps','Finish your first lesson'], ['week-warrior','Week Warrior','Reach a 7-day streak'],
@@ -20,7 +21,7 @@ export const ACHIEVEMENT_CATALOG = ACHIEVEMENTS.map(([id,title,description]) => 
 function sync(state) {
   if (!state.userId || state.userId === 'local-john') return;
   enqueueSync({ key: `profile-${state.userId}`, table: 'profiles', onConflict: 'id', payload: {
-    id: state.userId, timezone: state.timezone, xp: state.xp, gems: state.gems,
+    id: state.userId, username: state.username || null, device_mode: state.deviceMode, timezone: state.timezone, xp: state.xp, gems: state.gems,
     streak_count: state.streak, last_active_date: state.lastActiveDate,
     total_active_days: state.totalActiveDays, streak_freezes: state.streakFreezes,
     hearts: state.hearts, hearts_refill_at: state.heartsRefillAt,
@@ -50,28 +51,35 @@ function withAchievements(state) {
 }
 
 export const useGameStore = create(persist((set, get) => ({
-  userId: 'local-john', username: 'John', timezone: getTimezone(), xp: 0, gems: 0,
+  userId: 'local-john', username: '', profileReady: !isSupabaseConfigured, deviceMode: getInitialDeviceMode(), activeLessonId: null, timezone: getTimezone(), xp: 0, gems: 0,
   streak: 0, lastActiveDate: null, totalActiveDays: 0, streakFreezes: 1,
   hearts: 5, heartsRefillAt: null, completed: {}, achievements: [], activity: {},
   bugsFixed: 0, pendingRepair: null, leagueTier: 'Bronze', leagueHistory: [],
   weekStart: mondayIn(getTimezone()), weekStartXP: 0, bots: createCohort(mondayIn(getTimezone())),
   lastToast: null,
 
-  setUser: (user) => set({ userId: user.id, username: user.user_metadata?.username || user.email?.split('@')[0] || 'Learner' }),
+  setUser: user => set(state => ({ userId: user.id, username: state.userId === user.id && state.username ? state.username : user.id === 'local-john' ? '' : user.user_metadata?.username || '', profileReady: user.id === 'local-john' })),
+  setUsername: username => { const clean=username.trim(); if(!clean)return; set({username:clean}); sync(get()); },
+  setDeviceMode: deviceMode => { if(!['mobile','pc'].includes(deviceMode))return; localStorage.setItem(DEVICE_MODE_KEY,deviceMode); set({deviceMode}); sync(get()); },
+  setActiveLesson: activeLessonId => set({activeLessonId}),
   hydrateFromCloud: async (user) => {
-    if (!isSupabaseConfigured || !user || user.id === 'local-john') return;
-    const [{ data: profile }, { data: lessons }, { data: badges }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
-      supabase.from('lesson_progress').select('*').eq('user_id', user.id),
-      supabase.from('achievements').select('achievement_id').eq('user_id', user.id)
-    ]);
-    const local = get(); const hasPending = readQueue().some(event => event.key.includes(user.id));
-    const serverCompleted = Object.fromEntries((lessons || []).filter(row => row.status === 'completed').map(row => [row.lesson_id, { perfect: row.perfect, times: row.times_completed, completedAt: row.completed_at, bestScore: row.best_score }]));
-    const merged = { ...serverCompleted };
-    if (hasPending) Object.keys(local.completed).forEach(id => { if (!merged[id]) merged[id] = local.completed[id]; });
-    const next = { userId: user.id, completed: merged, achievements: [...new Set([...(badges || []).map(row => row.achievement_id), ...(hasPending ? local.achievements : [])])] };
-    if (profile && !hasPending) Object.assign(next, { timezone: profile.timezone, xp: profile.xp, gems: profile.gems, streak: profile.streak_count, lastActiveDate: profile.last_active_date, totalActiveDays: profile.total_active_days, streakFreezes: profile.streak_freezes, hearts: profile.hearts, heartsRefillAt: profile.hearts_refill_at, leagueTier: profile.league_tier, pendingRepair: profile.pending_repair });
-    set(next);
+    if (!isSupabaseConfigured || !user || user.id === 'local-john') { set({profileReady:true}); return; }
+    set({profileReady:false});
+    try {
+      const [{ data: profile }, { data: lessons }, { data: badges }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', user.id).single(),
+        supabase.from('lesson_progress').select('*').eq('user_id', user.id),
+        supabase.from('achievements').select('achievement_id').eq('user_id', user.id)
+      ]);
+      const local = get(); const hasPending = readQueue().some(event => event.key.includes(user.id)); const hasPendingProfile=readQueue().some(event=>event.key===`profile-${user.id}`);
+      const serverCompleted = Object.fromEntries((lessons || []).filter(row => row.status === 'completed').map(row => [row.lesson_id, { perfect: row.perfect, times: row.times_completed, completedAt: row.completed_at, bestScore: row.best_score }]));
+      const merged = { ...serverCompleted };
+      if (hasPending) Object.keys(local.completed).forEach(id => { if (!merged[id]) merged[id] = local.completed[id]; });
+      const next = { userId: user.id, profileReady:true, completed: merged, achievements: [...new Set([...(badges || []).map(row => row.achievement_id), ...(hasPending ? local.achievements : [])])] };
+      if (profile && !hasPending) Object.assign(next, { timezone: profile.timezone, xp: profile.xp, gems: profile.gems, streak: profile.streak_count, lastActiveDate: profile.last_active_date, totalActiveDays: profile.total_active_days, streakFreezes: profile.streak_freezes, hearts: profile.hearts, heartsRefillAt: profile.hearts_refill_at, leagueTier: profile.league_tier, pendingRepair: profile.pending_repair });
+      if (profile && !hasPendingProfile) Object.assign(next,{username:profile.username||'',deviceMode:profile.device_mode||local.deviceMode});
+      set(next); localStorage.setItem(DEVICE_MODE_KEY,next.deviceMode||local.deviceMode);
+    } catch { set({userId:user.id,profileReady:true}); }
   },
   refreshHearts: () => {},
   clearToast: () => set({ lastToast: null }),
