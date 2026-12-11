@@ -76,7 +76,8 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles (id, username, timezone)
-  values (new.id, new.raw_user_meta_data->>'username', 'UTC');
+  values (new.id, nullif(btrim(coalesce(new.raw_user_meta_data->>'username', '')), ''), 'UTC')
+  on conflict (id) do update set username = excluded.username;
   return new;
 end;
 $$;

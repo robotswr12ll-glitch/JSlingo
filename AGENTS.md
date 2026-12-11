@@ -100,7 +100,7 @@ npm run preview    # vite preview --host 0.0.0.0
 ## Runtime architecture
 
 - **Routing**: `HashRouter` in `src/main.jsx`; `vercel.json` rewrites everything to `index.html`. Routes: `/login`, `/` (path map), `/lesson/:lessonId` (lazy-loaded), `/league`, `/practice`, `/profile`. All app routes sit behind `Protected` (requires a session — either Supabase or the local fallback user).
-- **Auth & hydration**: `AuthProvider` in `src/App.jsx` handles Supabase session + `onAuthStateChange`, or the localStorage-gated local user when Supabase is absent (`jslingo-signed-out` key). On login, `gameStore.hydrateFromCloud` merges the Supabase profile/lessons/achievements with any pending local queue entries.
+- **Auth & hydration**: `AuthProvider` in `src/App.jsx` handles Supabase email/password signup/login, persisted sessions + `onAuthStateChange`, or the localStorage-gated local user when Supabase is absent (`jslingo-signed-out` key). Signup passes `username` in auth metadata; `handle_new_user()` creates the profile. On login, `gameStore.hydrateFromCloud` merges the Supabase profile/lessons/achievements with any pending local queue entries.
 - **State & sync**: `useGameStore` (Zustand, persisted to localStorage) is the source of truth on the client. Every mutation enqueues an upsert via `enqueueSync` (`src/lib/sync.js`), which flushes to Supabase when online and retries on the `online` event — an offline-tolerant write-behind queue. Skip-sync for the local user is keyed on `userId === 'local-john'`.
 - **Gamification rules** (in `src/lib/xp.js`, `src/lib/dates.js`, `src/state/gameStore.js`):
   - Exercise XP: 2 for first attempt, 1 otherwise, 0 when the top hint tier was used.
